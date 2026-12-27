@@ -40,9 +40,14 @@ Tailscale is not modified, copied or mirrored. `tailscale update` downloads it d
 ### Screenshots
 
 <!--- <p align="center">Description of image 1 goes here</p> --->
-<p align="center"><kbd><img src="/images/IMAGE_NAME.png"></kbd></p>
+<p align="center"><kbd><img src="/images/installed1.png"></kbd></p>
 
 <br>
 
 <!--- <p align="center">Description of image 2 goes here</p> --->
-<p align="center"><kbd><img src="/images/IMAGE_NAME.png"></kbd></p>
+<p align="center"><kbd><img src="/images/installed2.png"></kbd></p>
+
+<br>
+
+<!--- <p align="center">Description of image 2 goes here</p> --->
+<p align="center"><kbd><img src="/images/installed3.png"></kbd></p>
