@@ -29,7 +29,7 @@ Tailscale Updater's version number mirrors Tailscale's (Tailscale `1.106.6` = Ta
 
 The result is logged to `/var/packages/Tailscale_Updater/var/update.log` (DSM 7) or `/var/packages/Tailscale_Updater/etc/update.log` (DSM 6).
 
-**Note:** if you connect to your NAS over Tailscale, your connection may drop for a moment while Tailscale restarts. The update still completes.
+**Note:** If you connect to your NAS over Tailscale, your connection may drop for a moment while Tailscale restarts. The update still completes.
 
 ## How it works
 
