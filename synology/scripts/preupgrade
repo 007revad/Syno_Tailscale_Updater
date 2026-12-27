@@ -1,0 +1,10 @@
+#!/bin/sh
+# DSM requires preupgrade/postupgrade to exist for an upgrade install to
+# proceed at all - without them it fails with error 261 ("package does
+# not have preupgrade / postupgrade script"), which Package Center shows
+# as a generic "invalid file format" message. This package has no
+# persistent state that could conflict across versions.
+
+exec "$(dirname "$0")/preinst" "$@"
+
+exit 0

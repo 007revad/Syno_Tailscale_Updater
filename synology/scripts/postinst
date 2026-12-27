@@ -1,0 +1,61 @@
+#!/bin/bash
+# Tailscale Updater - postinst (also run by postupgrade).
+# Locks down the package files, then asks the root script to update
+# Tailscale. A failure here must never fail the install or upgrade.
+
+PKG_NAME="Tailscale_Updater"
+TARGET_DIR="/var/packages/${PKG_NAME}/target"
+BIN_DIR="${TARGET_DIR}/bin"
+
+# Get DSM major version
+dsm=$(/usr/syno/bin/synogetkeyvalue /etc.defaults/VERSION majorversion)
+if [[ $dsm -ge 7 ]]; then
+    VAR_DIR="/var/packages/${PKG_NAME}/var"
+else
+    VAR_DIR="/var/packages/${PKG_NAME}/etc"
+fi
+
+# Log function
+log_message() {
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$VAR_DIR/install.log" 2>/dev/null || echo "$1"
+}
+
+echo "" >> "$VAR_DIR/install.log"
+log_message "Post-installation starting for package: $PKG_NAME"
+log_message "Running as $(id -un) (uid=$(id -u), gid=$(id -g))"
+
+# Set execute permissions
+chmod +x "$BIN_DIR/tailscale_update.sh" 2>/dev/null
+log_message "Set execute permissions for tailscale_update.sh"
+
+# Lock down the script and the bin and helper folders
+# Must be after "chmod +x" for files in these folders
+chmod 555 "$BIN_DIR/tailscale_update.sh" 2>/dev/null   # Blocks injection exploit
+chmod 555 "$BIN_DIR" 2>/dev/null                       # Blocks delete/recreate exploit
+chmod 555 "$BIN_DIR/helper" 2>/dev/null                # Blocks delete/recreate/rename exploit
+log_message "Secured tailscale_update.sh, bin and helper folders"
+
+# Lock down target folder
+# Must be the last command (apart from logging and the helper call)
+chmod 555 "$TARGET_DIR" 2>/dev/null                    # Blocks delete/recreate/rename exploit
+
+# Update Tailscale (detached, so it doesn't overlap with this install)
+if [[ $dsm -ge 7 ]]; then
+    HELPER="$BIN_DIR/helper/synotailscaleupdater-helper"
+    if [[ -u "$HELPER" ]]; then
+        result="$("$HELPER" update_later 2>&1)"
+        rc=$?
+        log_message "Requested Tailscale update via helper: exit=${rc} ${result}"
+    else
+        log_message "Helper not setuid-root - Tailscale NOT updated"
+    fi
+else
+    # DSM 6: scripts run as root, no helper needed
+    result="$("$BIN_DIR/tailscale_update.sh" update_later 2>&1)"
+    rc=$?
+    log_message "Requested Tailscale update: exit=${rc} ${result}"
+fi
+
+log_message "Post-installation completed"
+echo >> "$VAR_DIR/install.log"
+exit 0

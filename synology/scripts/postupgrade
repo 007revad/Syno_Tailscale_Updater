@@ -1,0 +1,8 @@
+#!/bin/bash
+# Re-running postinst after an upgrade is correct here: locking down the
+# files and asking for a Tailscale update are both idempotent. This is
+# the step that updates Tailscale when the user updates Tailscale Updater.
+
+exec "$(dirname "$0")/postinst" "$@"
+
+exit 0

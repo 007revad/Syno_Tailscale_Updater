@@ -1,0 +1,105 @@
+name: Check for new Tailscale version
+
+# Tailscale Updater mirrors Tailscale's version number with "-1" appended
+# (1.106.6 -> 1.106.6-1; a Tailscale Updater-only fix becomes -2, etc).
+# When pkgs.tailscale.com offers a newer version than package.json, this
+# commits the new version and publishes a release. The release triggers
+# Tailscale_Updater.yml, which builds the spk files and notifies spkrepo.
+# DSM then offers the update to users of the 007revad package source.
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      # The release must be created with a personal access token. A
+      # release created with the default GITHUB_TOKEN does not start
+      # other workflows, so the build would never run.
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          token: ${{ secrets.SYNC_TOKEN }}
+
+      - name: Get latest Tailscale version from pkgs.tailscale.com
+        id: latest
+        run: |
+          set -euo pipefail
+          html=$(curl -fsSL --max-time 30 \
+            -A "007revad-tailscale-updater (+https://github.com/007revad/Syno_Tailscale_Updater)" \
+            https://pkgs.tailscale.com/stable/)
+
+          latest_for() {
+            grep -oE "tailscale-x86_64-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-dsm$1\.spk" <<< "$html" \
+              | sed -E 's/^tailscale-x86_64-([0-9]+\.[0-9]+\.[0-9]+)-.*/\1/' \
+              | sort -uV | tail -n1 || true
+          }
+          ver7=$(latest_for 7)
+          ver6=$(latest_for 6)
+
+          if [ -z "$ver7" ]; then
+            echo "::error::Could not find a DSM 7 spk version on pkgs.tailscale.com (page layout changed?)"
+            exit 1
+          fi
+          if [ "$ver6" != "$ver7" ]; then
+            echo "::warning::DSM 6 version ('${ver6:-none}') differs from DSM 7 version ('$ver7'). Using DSM 7."
+          fi
+          echo "Latest Tailscale: $ver7"
+          echo "version=$ver7" >> "$GITHUB_OUTPUT"
+
+      - name: Compare with package.json
+        id: compare
+        run: |
+          set -euo pipefail
+          latest="${{ steps.latest.outputs.version }}"
+          current_full=$(jq -r '.version' package.json)
+          current="${current_full%%-*}"
+          echo "Tailscale Updater is at $current_full (Tailscale $current)"
+
+          newest=$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -n1)
+          if [ "$latest" = "$current" ] || [ "$newest" != "$latest" ]; then
+            echo "No newer Tailscale version - nothing to do."
+            echo "release=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "New Tailscale version $latest (was $current)."
+            echo "release=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Bump version, commit and publish release
+        if: steps.compare.outputs.release == 'yes'
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          new="${{ steps.latest.outputs.version }}-1"
+          tag="v${new}"
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Release $tag already exists but package.json is behind - fix package.json manually."
+            exit 1
+          fi
+
+          jq --arg v "$new" '.version = $v' package.json > package.json.tmp
+          mv package.json.tmp package.json
+
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add package.json
+          git commit -m "chore: Tailscale ${{ steps.latest.outputs.version }} - bump Tailscale Updater to ${new}"
+          git push
+
+          gh release create "$tag" \
+            --target "$(git rev-parse HEAD)" \
+            --title "Tailscale Updater ${new}" \
+            --notes "Updates Tailscale to ${{ steps.latest.outputs.version }} when Tailscale Updater is installed or updated.
+
+          Tailscale changelog: https://tailscale.com/changelog"
