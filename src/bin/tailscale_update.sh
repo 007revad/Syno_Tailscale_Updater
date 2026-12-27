@@ -18,6 +18,10 @@
 # On DSM 6 it temporarily sets Package Center's Trust Level to "Any
 # publisher" for the update and then restores the user's setting (see
 # the comment above restore_trust).
+#
+# https://pkgs.tailscale.com/stable/#spks
+# https://tailscale.com/docs/integrations/synology
+# https://tailscale.com/changelog
 #----------------------------------------------------------
 
 PKG_NAME="Tailscale_Updater"
