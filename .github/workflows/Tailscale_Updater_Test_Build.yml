@@ -199,5 +199,5 @@ jobs:
       - name: Upload Package
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ env.SPK_PREFIX }}-${{ steps.arch_label.outputs.label }}-${{ steps.dsm_suffix.outputs.suffix }}
+          name: ${{ env.SPK_PREFIX }}-${{ steps.arch_label.outputs.label }}-${{ steps.dsm_suffix.outputs.suffix }}-${{ steps.get_tag.outputs.new_tag }}
           path: ./dist/*.spk
